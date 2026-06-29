@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ESP Smart Home</title>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,Helvetica,sans-serif;
+}
+
+body{
+background:#0f172a;
+color:#fff;
+padding:15px;
+}
+
+.container{
+max-width:460px;
+margin:auto;
+}
+
+.card{
+background:#1e293b;
+padding:18px;
+border-radius:18px;
+margin-bottom:15px;
+box-shadow:0 0 12px rgba(0,0,0,.35);
+}
+
+h1{
+text-align:center;
+font-size:26px;
+margin-bottom:15px;
+}
+
+h2{
+font-size:18px;
+margin-bottom:10px;
+}
+
+select,input{
+width:100%;
+padding:12px;
+border:none;
+border-radius:12px;
+margin-top:10px;
+font-size:16px;
+}
+
+button{
+border:none;
+padding:14px;
+border-radius:14px;
+font-size:16px;
+font-weight:bold;
+cursor:pointer;
+width:100%;
+margin-top:10px;
+color:#fff;
+}
+
+.row{
+display:flex;
+gap:10px;
+}
+
+.row button{
+flex:1;
+}
+
+.on{
+background:linear-gradient(45deg,#16a34a,#22c55e);
+}
+
+.off{
+background:linear-gradient(45deg,#dc2626,#ef4444);
+}
+
+.blue{
+background:linear-gradient(45deg,#2563eb,#3b82f6);
+}
+
+.orange{
+background:linear-gradient(45deg,#ea580c,#f97316);
+}
+
+
+.status{
+text-align:center;
+font-size:14px;
+margin-top:8px;
+opacity:.9;
+}
+
+.footer{
+text-align:center;
+font-size:13px;
+opacity:.6;
+margin-top:20px;
+}
+
+.hidden{
+display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginPage" class="card">
+<h1>🔐 Smart Home</h1>
+
+<input type="email" id="email" placeholder="Email">
+<input type="password" id="password" placeholder="Password">
+
+<button class="blue" onclick="login()">Login</button>
+
+<div class="status" id="loginStatus">Please Login</div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+
+<h1>🏠 Smart Home</h1>
+
+<div class="card">
+<h2>Select Room</h2>
+
+<select id="roomSelect" onchange="changeRoom()">
+<option value="bedroom">Bedroom</option>
+<option value="livingroom">Living Room</option>
+<option value="kitchen">Kitchen</option>
+<option value="office">Office</option>
+</select>
+</div>
+
+<div class="card">
+<h2>Relay Controls</h2>
+
+<div class="row">
+<button id="r1" class="off" onclick="toggleRelay(1)">Relay 1 OFF</button>
+<button id="r2" class="off" onclick="toggleRelay(2)">Relay 2 OFF</button>
+</div>
+
+<div class="row">
+<button id="r3" class="off" onclick="toggleRelay(3)">Relay 3 OFF</button>
+<button id="r4" class="off" onclick="toggleRelay(4)">Relay 4 OFF</button>
+</div>
+</div>
+
+<div class="card">
+<h2>⏱ Timer (Relay 4)</h2>
+
+<input type="number" id="timeVal" placeholder="Enter Time">
+
+<div class="row">
+<button id="minBtn" class="blue" onclick="setMin()">Minute</button>
+<button id="hourBtn" class="orange" onclick="setHour()">Hour</button>
+</div>
+
+<div class="row">
+<button class="blue" onclick="startTimer()">Start</button>
+<button class="orange" onclick="stopTimer()">Stop</button>
+</div>
+
+<div class="status" id="countdown">Timer OFF</div>
+</div>
+
+<div class="card">
+<h2>Status</h2>
+
+<div class="status" id="onlineStatus">Waiting...</div>
+<div class="status" id="lastUpdated">Last updated: --</div>
+
+<button class="blue" onclick="checkStatus()">Check Status</button>
+<button class="orange" onclick="logout()">Logout</button>
+</div>
+
+<div class="footer">
+Created by Mohammad Anas
+</div>
+
+</div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getAuth,
+signInWithEmailAndPassword,
+signOut,
+onAuthStateChanged
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+getDatabase,
+ref,
+set,
+onValue
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/******** FIREBASE CONFIG ********/
+const firebaseConfig = {
+  apiKey: "AIzaSyA3psfIbXOlu7ZwKwZT3L4hxqfhT0XnVxk",
+  authDomain: "smart-home-a3812.firebaseapp.com",
+  databaseURL: "https://smart-home-a3812-default-rtdb.firebaseio.com",
+  projectId: "smart-home-a3812",
+  storageBucket: "smart-home-a3812.firebasestorage.app",
+  messagingSenderId: "489287484770",
+  appId: "1:489287484770:web:3193223b951eb79926583b",
+  measurementId: "G-F5QYRFBQ0M"
+};
+/*******************************/
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getDatabase(app);
+
+let room="bedroom";
+let root="";
+let timeUnit="min";
+let localRemaining=0;
+let countdownTimer=null;
+
+//==================== LOGIN ====================
+window.login=function(){
+
+signInWithEmailAndPassword(
+auth,
+email.value,
+password.value
+)
+.then(()=>{
+loginStatus.innerHTML="Login Success";
+})
+.catch((error)=>{
+loginStatus.innerHTML=error.message;
+});
+
+}
+
+window.logout=function(){
+signOut(auth);
+}
+
+onAuthStateChanged(auth,(user)=>{
+
+if(user){
+
+loginPage.classList.add("hidden");
+dashboard.classList.remove("hidden");
+
+changeRoom();
+
+}else{
+
+loginPage.classList.remove("hidden");
+dashboard.classList.add("hidden");
+
+}
+
+});
+
+//==================== ROOM ====================
+window.changeRoom=function(){
+
+room=roomSelect.value;
+root="/rooms/"+room;
+
+listenData();
+checkStatus();
+
+}
+
+//==================== RELAY ====================
+window.toggleRelay=function(n){
+
+let btn=document.getElementById("r"+n);
+let state=btn.innerHTML.includes("OFF");
+
+set(ref(db,root+"/relay"+n),state);
+
+setTimeout(checkStatus,1000);
+
+}
+
+//==================== TIMER ====================
+window.setMin=function(){ timeUnit="min"; }
+window.setHour=function(){ timeUnit="hr"; }
+
+window.startTimer=function(){
+
+let val=parseInt(timeVal.value);
+if(!val || val<=0) return;
+
+let sec=(timeUnit=="min") ? val*60 : val*3600;
+
+set(ref(db,root+"/remaining"),sec);
+set(ref(db,root+"/timerActive"),true);
+
+setTimeout(checkStatus,1000);
+
+}
+
+window.stopTimer=function(){
+
+set(ref(db,root+"/timerActive"),false);
+
+stopLocalCountdown();
+countdown.innerHTML="Timer OFF";
+
+}
+
+//==================== STATUS ====================
+window.checkStatus=function(){
+
+onlineStatus.innerHTML="🟡 Checking...";
+
+set(ref(db,root+"/statusReply"),false);
+set(ref(db,root+"/statusRequest"),true);
+
+let timeout=setTimeout(()=>{
+
+onlineStatus.innerHTML="🔴 Disconnected";
+
+},5000);
+
+onValue(ref(db,root+"/statusReply"),(snapshot)=>{
+
+if(snapshot.val()==true){
+
+clearTimeout(timeout);
+
+onlineStatus.innerHTML="🟢 Connected";
+lastUpdated.innerHTML=
+"Last updated: "+new Date().toLocaleTimeString();
+
+}
+
+});
+
+}
+
+//==================== LISTENER ====================
+function listenData(){
+
+onValue(ref(db,root),(snapshot)=>{
+
+let data=snapshot.val();
+if(!data) return;
+
+// Relay Buttons
+updateBtn(r1,data.relay1,1);
+updateBtn(r2,data.relay2,2);
+updateBtn(r3,data.relay3,3);
+updateBtn(r4,data.relay4,4);
+
+// Timer
+if(data.timerActive){
+
+localRemaining=parseInt(data.remaining || 0);
+startLocalCountdown();
+
+}else{
+
+stopLocalCountdown();
+countdown.innerHTML="Timer OFF";
+
+}
+
+});
+
+}
+
+//==================== BUTTON UI ====================
+function updateBtn(btn,state,n){
+
+if(state){
+btn.innerHTML="Relay "+n+" ON";
+btn.className="on";
+}else{
+btn.innerHTML="Relay "+n+" OFF";
+btn.className="off";
+}
+
+}
+
+//==================== COUNTDOWN ====================
+function startLocalCountdown(){
+
+stopLocalCountdown();
+
+countdownTimer=setInterval(()=>{
+
+if(localRemaining>0){
+
+localRemaining--;
+countdown.innerHTML=formatTime(localRemaining);
+
+}
+
+},1000);
+
+}
+
+function stopLocalCountdown(){
+
+if(countdownTimer){
+clearInterval(countdownTimer);
+countdownTimer=null;
+}
+
+}
+
+//==================== FORMAT ====================
+function formatTime(sec){
+
+sec=parseInt(sec);
+
+if(sec<60) return sec+" sec";
+
+let m=Math.floor(sec/60);
+let s=sec%60;
+
+if(m<60) return m+" min "+s+" sec";
+
+let h=Math.floor(m/60);
+m=m%60;
+
+return h+" hr "+m+" min";
+
+}
+
+</script>
+</body>
+</html>
